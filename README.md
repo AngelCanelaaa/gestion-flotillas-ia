@@ -46,6 +46,15 @@ python manage.py runserver
 ### Variables de entorno
 Ver [`.env.example`](.env.example) en la raíz del proyecto para la lista completa de variables requeridas (PostgreSQL y MongoDB).
 
+## Despliegue en Google Cloud
+
+El sistema se despliega en **Cloud Run** con Cloud SQL, Artifact Registry y Secret Manager; el API Gateway es el único servicio público.
+
+- Guía paso a paso: [`docs/infraestructura.md`](docs/infraestructura.md)
+- Diagrama de arquitectura en la nube: [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md)
+- Scripts: [`deploy/`](deploy) (`01-setup-gcp.sh`, `02-deploy.sh`, `03-setup-github-cicd.sh`, `smoke-test.sh`)
+- CI/CD: [`.github/workflows/`](.github/workflows)
+
 ## Flujo de ramas
 
 - `main` — rama estable, protegida; solo recibe cambios vía Pull Request.

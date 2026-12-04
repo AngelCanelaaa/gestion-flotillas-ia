@@ -1,0 +1,42 @@
+# SCRUM-38 (parte 2): cada push a main reconstruye las imágenes y despliega en Cloud Run.
+#
+# Requiere haber corrido deploy/01-setup-gcp.sh y deploy/03-setup-github-cicd.sh,
+# y guardar en GitHub (Settings > Secrets and variables > Actions > Variables):
+#   GCP_PROJECT_ID, GCP_REGION, GCP_WIF_PROVIDER, GCP_DEPLOYER_SA
+name: Deploy a Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # necesario para Workload Identity Federation
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.GCP_PROJECT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Construir, subir y desplegar
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ vars.GCP_REGION }}
+          TAG: ${{ github.sha }}
+          BUILD_WITH: docker
+        run: bash deploy/02-deploy.sh

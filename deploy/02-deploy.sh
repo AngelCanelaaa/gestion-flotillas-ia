@@ -6,7 +6,8 @@
 #   2. Corre las migraciones como Cloud Run Jobs.
 #   3. Despliega identity-service y business-service como servicios PRIVADOS.
 #   4. Despliega api-gateway como único servicio PÚBLICO y le da permiso de invocar a los otros.
-#   5. (SCRUM-36) Despliega ai-service solo si existen su Dockerfile y el modelo .keras.
+#   5. (SCRUM-36) Despliega ai-service solo si existen su Dockerfile y el modelo .keras,
+#      y el worker de Redis Streams si existen worker/Dockerfile y el secreto redis-url.
 #
 # Uso (requiere haber corrido 01-setup-gcp.sh una vez):
 #   PROJECT_ID=mi-proyecto bash deploy/02-deploy.sh
@@ -32,7 +33,7 @@ gcloud config set project "$PROJECT_ID" >/dev/null
 
 TAG="${TAG:-$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M%S)}"
 BUILD_WITH="${BUILD_WITH:-cloudbuild}"
-SERVICES="${SERVICES:-${SVC_IDENTITY} ${SVC_BUSINESS} ${SVC_GATEWAY} ${SVC_AI}}"
+SERVICES="${SERVICES:-${SVC_IDENTITY} ${SVC_BUSINESS} ${SVC_GATEWAY} ${SVC_AI} ${SVC_WORKER}}"
 
 quiere() { [[ " $SERVICES " == *" $1 "* ]]; }
 imagen() { echo "${REGISTRY}/$1:${TAG}"; }
@@ -46,8 +47,8 @@ IDENTITY_SECRETS="POSTGRES_PASSWORD=${SECRET_DB_PASSWORD}:latest,DJANGO_SECRET_K
 
 BUSINESS_ENV="${DJANGO_ENV},${DB_ENV},POSTGRES_DB=${DB_BUSINESS},MONGO_DB_NAME=${MONGO_DB_NAME}"
 BUSINESS_SECRETS="POSTGRES_PASSWORD=${SECRET_DB_PASSWORD}:latest,DJANGO_SECRET_KEY=${SECRET_DJANGO_BUSINESS}:latest,JWT_SIGNING_KEY=${SECRET_JWT}:latest,MONGO_URI=${SECRET_MONGO_URI}:latest"
-if existe gcloud secrets describe "$SECRET_REDIS_URL"; then
-  BUSINESS_SECRETS="${BUSINESS_SECRETS},REDIS_URL=${SECRET_REDIS_URL}:latest"
+if existe gcloud secrets describe "$SECRET_SERVICE_TOKEN"; then
+  BUSINESS_SECRETS="${BUSINESS_SECRETS},SERVICE_TOKEN=${SECRET_SERVICE_TOKEN}:latest"
 fi
 
 # ---------------------------------------------------------------------------
@@ -80,6 +81,16 @@ if quiere "$SVC_AI"; then
     construir "$SVC_AI"
   else
     echo "(SCRUM-36) falta ai-service/Dockerfile o ai-service/model/modelo_fatiga.keras: se omite."
+  fi
+fi
+
+WORKER_LISTO=0
+[[ -f worker/Dockerfile ]] && existe gcloud secrets describe "$SECRET_REDIS_URL" && WORKER_LISTO=1
+if quiere "$SVC_WORKER"; then
+  if [[ "$WORKER_LISTO" == 1 ]]; then
+    construir "$SVC_WORKER"
+  else
+    echo "(worker) falta worker/Dockerfile o el secreto ${SECRET_REDIS_URL}: se omite."
   fi
 fi
 
@@ -145,6 +156,24 @@ if quiere "$SVC_AI" && [[ "$AI_LISTO" == 1 ]]; then
 fi
 
 url_de() { gcloud run services describe "$1" --region "$REGION" --format='value(status.url)' 2>/dev/null || true; }
+
+# Worker de Redis Streams: proceso que corre siempre (1 instancia, CPU sin pausas).
+if quiere "$SVC_WORKER" && [[ "$WORKER_LISTO" == 1 ]]; then
+  BUSINESS_URL_W="$(url_de "$SVC_BUSINESS")"
+  gcloud run services add-iam-policy-binding "$SVC_BUSINESS" --region "$REGION" \
+    --member="serviceAccount:${SA_WORKER}" --role="roles/run.invoker" >/dev/null
+  log "Cloud Run (privado): ${SVC_WORKER}"
+  gcloud run deploy "$SVC_WORKER" \
+    --image "$(imagen "$SVC_WORKER")" \
+    --region "$REGION" \
+    --service-account "$SA_WORKER" \
+    --set-env-vars "DJANGO_URL=${BUSINESS_URL_W}/api/incidentes/,WORKER_USE_ID_TOKEN=True,MONGO_DB=${MONGO_DB_NAME}" \
+    --set-secrets "REDIS_URL=${SECRET_REDIS_URL}:latest,MONGO_URI=${SECRET_MONGO_URI}:latest,SERVICE_TOKEN=${SECRET_SERVICE_TOKEN}:latest" \
+    --no-allow-unauthenticated \
+    --no-cpu-throttling \
+    --memory 512Mi --cpu 1 \
+    --min-instances 1 --max-instances 1
+fi
 
 # ---------------------------------------------------------------------------
 # 4. API Gateway (SCRUM-37): único punto de entrada público

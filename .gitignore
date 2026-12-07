@@ -5,5 +5,3 @@ venv/
 *.sqlite3
 .DS_Store
 .venv/
-ai-service/model/*.keras
-ai-service/model/*.json

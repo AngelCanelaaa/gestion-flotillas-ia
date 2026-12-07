@@ -63,6 +63,15 @@ services:
       - business-service
       - identity-service
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+
 volumes:
   postgres_data:
   mongo_data:
+  redis_data:

@@ -6,7 +6,7 @@
 #   2. Corre las migraciones como Cloud Run Jobs.
 #   3. Despliega identity-service y business-service como servicios PRIVADOS.
 #   4. Despliega api-gateway como único servicio PÚBLICO y le da permiso de invocar a los otros.
-#   5. (SCRUM-36) Despliega ai-service solo si ya existe ai-service/Dockerfile.
+#   5. (SCRUM-36) Despliega ai-service solo si existen su Dockerfile y el modelo .keras.
 #
 # Uso (requiere haber corrido 01-setup-gcp.sh una vez):
 #   PROJECT_ID=mi-proyecto bash deploy/02-deploy.sh
@@ -68,8 +68,9 @@ if [[ "$BUILD_WITH" == docker ]]; then
   gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 fi
 
+# SCRUM-36: el modelo (.keras) no se versiona en git; sin él la imagen no sirve.
 AI_LISTO=0
-[[ -f ai-service/Dockerfile ]] && AI_LISTO=1
+[[ -f ai-service/Dockerfile && -f ai-service/model/modelo_fatiga.keras ]] && AI_LISTO=1
 
 for svc in "$SVC_IDENTITY" "$SVC_BUSINESS" "$SVC_GATEWAY"; do
   quiere "$svc" && construir "$svc"
@@ -78,7 +79,7 @@ if quiere "$SVC_AI"; then
   if [[ "$AI_LISTO" == 1 ]]; then
     construir "$SVC_AI"
   else
-    echo "(SCRUM-36) ai-service todavía no tiene Dockerfile: se omite."
+    echo "(SCRUM-36) falta ai-service/Dockerfile o ai-service/model/modelo_fatiga.keras: se omite."
   fi
 fi
 

@@ -184,18 +184,28 @@ Mientras esas variables no existan, `deploy.yml` se salta solo (no marca error).
 
 ### 4.6 Servicio de IA (SCRUM-36)
 
-La infraestructura ya está lista para recibirlo:
+El código de IA (`ai-service/` y `worker.py`) ya llegó a `develop` con el PR #20. La
+infraestructura está lista para recibirlo:
 
 - Cuenta de servicio `sa-ai`, con acceso al secreto `redis-url`.
-- `02-deploy.sh` lo construye y despliega (2 GiB de RAM por TensorFlow) **en cuanto exista
-  `ai-service/Dockerfile`**; mientras no exista, lo omite.
-- El gateway ya enruta `/api/ia/...` hacia `AI_SERVICE_URL`; si el servicio no está
-  desplegado responde 503.
+- `02-deploy.sh` construye y despliega `ai-service` (2 GiB de RAM por TensorFlow) **solo si
+  existen `ai-service/Dockerfile` y `ai-service/model/modelo_fatiga.keras`**. El modelo está
+  en `.gitignore`, así que hay que copiarlo a esa carpeta antes de desplegar.
+- El gateway enruta `/api/ia/...` hacia `AI_SERVICE_URL`; si el servicio no está desplegado
+  responde 503.
 
-Cuando el código de IA llegue a `develop`, falta: escribir `ai-service/Dockerfile`
-(multi-stage, escuchando en `$PORT`, con rutas bajo `/api/ia/`), agregar `ai-service` a la
-matriz de `ci.yml` y desplegar con `SERVICES=ai-service bash deploy/02-deploy.sh`, y luego
-volver a desplegar el gateway para que tome la URL.
+Pendiente para dejarlo listo para la nube:
+
+1. `ai-service/main.py` conecta a Redis en `localhost` fijo: debe leer `REDIS_URL` de una
+   variable de entorno.
+2. El Dockerfile de IA escucha en el puerto 8000 fijo: Cloud Run usa `$PORT`. También
+   conviene hacerlo multi-stage como los demás.
+3. Decidir dónde vive el modelo `.keras` en la nube (dentro de la imagen o en Cloud Storage).
+4. `worker.py` es un proceso que corre siempre: en Cloud Run va como servicio con
+   `--min-instances 1 --no-cpu-throttling`, o dentro de business-service.
+5. El worker crea incidentes llamando a business-service sin token, y por eso
+   `IncidenteViewSet` quedó con `AllowAny`. En la nube eso deja crear incidentes a cualquiera:
+   conviene que el worker se autentique.
 
 ## 5. Costos estimados
 

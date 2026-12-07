@@ -62,7 +62,8 @@ construir() {  # servicio
     docker build --platform linux/amd64 -t "$(imagen "$svc")" "$svc"
     docker push "$(imagen "$svc")"
   else
-    gcloud builds submit "$svc" --tag "$(imagen "$svc")"
+    # timeout largo: la imagen de IA (TensorFlow) tarda varios minutos en construirse.
+    gcloud builds submit "$svc" --tag "$(imagen "$svc")" --timeout=1800s --machine-type=e2-highcpu-8
   fi
 }
 

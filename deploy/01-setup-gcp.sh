@@ -136,6 +136,16 @@ for sa in "$SA_IDENTITY" "$SA_BUSINESS"; do
     --member="serviceAccount:${sa}" --role="roles/cloudsql.client" --condition=None >/dev/null
 done
 
+# En proyectos nuevos, Cloud Build corre con la cuenta de servicio por defecto de
+# Compute Engine, que no trae permisos para leer el código ni subir imágenes.
+log "Permisos de Cloud Build (cuenta por defecto de Compute Engine)"
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+SA_COMPUTE="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+for role in roles/cloudbuild.builds.builder roles/artifactregistry.writer roles/logging.logWriter roles/storage.objectViewer; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+    --member="serviceAccount:${SA_COMPUTE}" --role="$role" --condition=None >/dev/null
+done
+
 log "Listo. Siguiente paso: bash deploy/02-deploy.sh"
 echo "Conexión de Cloud SQL: ${SQL_CONNECTION}"
 echo "Imágenes en:          ${REGISTRY}"

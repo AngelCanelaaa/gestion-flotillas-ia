@@ -52,6 +52,8 @@ El sistema se despliega en **Cloud Run** con Cloud SQL, Artifact Registry y Secr
 
 - Guía paso a paso: [`docs/infraestructura.md`](docs/infraestructura.md)
 - Diagrama de arquitectura en la nube: [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md)
+- Cómo conseguir la cuenta de Google Cloud: [`docs/cuenta-gcp.md`](docs/cuenta-gcp.md)
+- Pruebas, cierre y guion de la demo: [`docs/demo-y-cierre.md`](docs/demo-y-cierre.md) (con colección de Postman en `docs/postman/`)
 - Scripts: [`deploy/`](deploy) (`01-setup-gcp.sh`, `02-deploy.sh`, `03-setup-github-cicd.sh`, `smoke-test.sh`)
 - CI/CD: [`.github/workflows/`](.github/workflows)
 

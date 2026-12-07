@@ -58,7 +58,8 @@ construir() {  # servicio
   local svc="$1"
   log "Imagen ${svc} -> $(imagen "$svc")"
   if [[ "$BUILD_WITH" == docker ]]; then
-    docker build -t "$(imagen "$svc")" "$svc"
+    # linux/amd64: la arquitectura de Cloud Run (importa si se construye desde una Mac M).
+    docker build --platform linux/amd64 -t "$(imagen "$svc")" "$svc"
     docker push "$(imagen "$svc")"
   else
     gcloud builds submit "$svc" --tag "$(imagen "$svc")"
@@ -69,7 +70,7 @@ if [[ "$BUILD_WITH" == docker ]]; then
   gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 fi
 
-# SCRUM-36: el modelo (.keras) no se versiona en git; sin él la imagen no sirve.
+# SCRUM-36: sin el modelo (.keras, versionado desde el PR #22) la imagen de IA no sirve.
 AI_LISTO=0
 [[ -f ai-service/Dockerfile && -f ai-service/model/modelo_fatiga.keras ]] && AI_LISTO=1
 

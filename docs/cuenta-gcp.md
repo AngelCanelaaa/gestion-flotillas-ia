@@ -65,4 +65,3 @@ alcanza de sobra para el semestre.
 |---|---|---|
 | MongoDB | [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register), cluster M0 | Gratis |
 | Redis | [Redis Cloud](https://redis.io/try-free/) o [Upstash](https://upstash.com) | Gratis |
-| Modelo `modelo_fatiga.keras` | Pedírselo a Angel o Katia (no está en git) | — |

@@ -105,3 +105,6 @@ REST_FRAMEWORK = {
 
 MONGO_URI = config('MONGO_URI', default='mongodb://localhost:27017/')
 MONGO_DB_NAME = config('MONGO_DB_NAME', default='flotillas_mongo_db')
+
+# Token compartido con el worker de Redis Streams (X-Service-Token). Vacío = desactivado.
+SERVICE_TOKEN = config('SERVICE_TOKEN', default='')

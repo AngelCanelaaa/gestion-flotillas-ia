@@ -195,8 +195,8 @@ Lo que hacen los scripts:
 | `ai-service` | Si existen `ai-service/Dockerfile` **y** `ai-service/model/modelo_fatiga.keras` | Privado, 2 GiB de RAM, lee `redis-url` |
 | `worker` | Si existen `worker/Dockerfile` **y** el secreto `redis-url` | Privado, 1 instancia siempre encendida (`--min-instances 1 --no-cpu-throttling`) |
 
-- El modelo `.keras` está en `.gitignore`: hay que copiarlo a `ai-service/model/` antes de
-  correr `02-deploy.sh` (lo tiene Angel o Katia).
+- El modelo `ai-service/model/modelo_fatiga.keras` (30 MB) está versionado en git desde el
+  PR #22, así que la imagen de IA se construye sin pasos manuales.
 - El worker llama a business-service (privado) con un ID token de Google, y además manda
   `X-Service-Token` con el secreto `service-token`. Así `IncidenteViewSet` ya no necesita
   `AllowAny`.

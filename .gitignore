@@ -6,5 +6,3 @@ venv/
 .DS_Store
 .venv/
 staticfiles/
-ai-service/model/*.keras
-ai-service/model/*.json

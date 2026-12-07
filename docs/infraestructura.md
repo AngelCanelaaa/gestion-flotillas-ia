@@ -182,30 +182,28 @@ GitHub → *Settings → Secrets and variables → Actions → Variables*:
 
 Mientras esas variables no existan, `deploy.yml` se salta solo (no marca error).
 
-### 4.6 Servicio de IA (SCRUM-36)
+### 4.6 Servicio de IA y worker (SCRUM-36)
 
-El código de IA (`ai-service/` y `worker.py`) ya llegó a `develop` con el PR #20. La
-infraestructura está lista para recibirlo:
+El código para la nube del servicio de IA y del worker va en el PR #22
+(`feature/SCRUM-36-ia-cloud-run`): Redis por `REDIS_URL`, puerto `$PORT`, rutas bajo
+`/api/ia/`, worker en su propia carpeta `worker/` y token de servicio para crear incidentes.
 
-- Cuenta de servicio `sa-ai`, con acceso al secreto `redis-url`.
-- `02-deploy.sh` construye y despliega `ai-service` (2 GiB de RAM por TensorFlow) **solo si
-  existen `ai-service/Dockerfile` y `ai-service/model/modelo_fatiga.keras`**. El modelo está
-  en `.gitignore`, así que hay que copiarlo a esa carpeta antes de desplegar.
-- El gateway enruta `/api/ia/...` hacia `AI_SERVICE_URL`; si el servicio no está desplegado
-  responde 503.
+Lo que hacen los scripts:
 
-Pendiente para dejarlo listo para la nube:
+| Pieza | Cuándo se despliega | Cómo |
+|---|---|---|
+| `ai-service` | Si existen `ai-service/Dockerfile` **y** `ai-service/model/modelo_fatiga.keras` | Privado, 2 GiB de RAM, lee `redis-url` |
+| `worker` | Si existen `worker/Dockerfile` **y** el secreto `redis-url` | Privado, 1 instancia siempre encendida (`--min-instances 1 --no-cpu-throttling`) |
 
-1. `ai-service/main.py` conecta a Redis en `localhost` fijo: debe leer `REDIS_URL` de una
-   variable de entorno.
-2. El Dockerfile de IA escucha en el puerto 8000 fijo: Cloud Run usa `$PORT`. También
-   conviene hacerlo multi-stage como los demás.
-3. Decidir dónde vive el modelo `.keras` en la nube (dentro de la imagen o en Cloud Storage).
-4. `worker.py` es un proceso que corre siempre: en Cloud Run va como servicio con
-   `--min-instances 1 --no-cpu-throttling`, o dentro de business-service.
-5. El worker crea incidentes llamando a business-service sin token, y por eso
-   `IncidenteViewSet` quedó con `AllowAny`. En la nube eso deja crear incidentes a cualquiera:
-   conviene que el worker se autentique.
+- El modelo `.keras` está en `.gitignore`: hay que copiarlo a `ai-service/model/` antes de
+  correr `02-deploy.sh` (lo tiene Angel o Katia).
+- El worker llama a business-service (privado) con un ID token de Google, y además manda
+  `X-Service-Token` con el secreto `service-token`. Así `IncidenteViewSet` ya no necesita
+  `AllowAny`.
+- El gateway enruta `/api/ia/...` al servicio de IA. Si no está desplegado, responde 503.
+- Costo: el worker siempre encendido usa más que la capa gratis de Cloud Run
+  (unos 10 a 15 USD al mes, cubiertos por el crédito de prueba). Si no se está usando, se
+  puede apagar con `gcloud run services update worker --min-instances 0 --region us-central1`.
 
 ## 5. Costos estimados
 

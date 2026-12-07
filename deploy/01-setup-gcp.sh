@@ -46,7 +46,7 @@ if ! existe gcloud artifacts repositories describe "$AR_REPO" --location "$REGIO
 fi
 
 log "Cuentas de servicio"
-for sa in sa-identity sa-business sa-gateway sa-ai; do
+for sa in sa-identity sa-business sa-gateway sa-ai sa-worker; do
   if ! existe gcloud iam service-accounts describe "${sa}@${PROJECT_ID}.iam.gserviceaccount.com"; then
     gcloud iam service-accounts create "$sa" --display-name="Cloud Run ${sa#sa-}"
   fi
@@ -72,6 +72,7 @@ crear_secreto "$SECRET_DJANGO_IDENTITY"  "$(aleatorio)"
 crear_secreto "$SECRET_DJANGO_BUSINESS"  "$(aleatorio)"
 crear_secreto "$SECRET_DJANGO_GATEWAY"   "$(aleatorio)"
 crear_secreto "$SECRET_JWT"              "$(aleatorio)"
+crear_secreto "$SECRET_SERVICE_TOKEN"    "$(aleatorio)"
 
 # MongoDB y Redis no tienen versión gratuita dentro de GCP; se usan servicios
 # externos (MongoDB Atlas M0 y Redis Cloud/Upstash). Ver docs/infraestructura.md.
@@ -96,10 +97,11 @@ dar_acceso_secreto() {  # secreto cuenta
 }
 log "Permisos de lectura de secretos (cada servicio solo ve los suyos)"
 for s in "$SECRET_DB_PASSWORD" "$SECRET_DJANGO_IDENTITY" "$SECRET_JWT"; do dar_acceso_secreto "$s" "$SA_IDENTITY"; done
-for s in "$SECRET_DB_PASSWORD" "$SECRET_DJANGO_BUSINESS" "$SECRET_JWT" "$SECRET_MONGO_URI"; do dar_acceso_secreto "$s" "$SA_BUSINESS"; done
+for s in "$SECRET_DB_PASSWORD" "$SECRET_DJANGO_BUSINESS" "$SECRET_JWT" "$SECRET_MONGO_URI" "$SECRET_SERVICE_TOKEN"; do dar_acceso_secreto "$s" "$SA_BUSINESS"; done
+for s in "$SECRET_MONGO_URI" "$SECRET_SERVICE_TOKEN"; do dar_acceso_secreto "$s" "$SA_WORKER"; done
 dar_acceso_secreto "$SECRET_DJANGO_GATEWAY" "$SA_GATEWAY"
 if existe gcloud secrets describe "$SECRET_REDIS_URL"; then
-  dar_acceso_secreto "$SECRET_REDIS_URL" "$SA_BUSINESS"
+  dar_acceso_secreto "$SECRET_REDIS_URL" "$SA_WORKER"
   dar_acceso_secreto "$SECRET_REDIS_URL" "$SA_AI"
 fi
 

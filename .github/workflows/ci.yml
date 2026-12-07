@@ -54,8 +54,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [identity-service, business-service, api-gateway]
+        service: [identity-service, business-service, api-gateway, ai-service, worker]
     steps:
       - uses: actions/checkout@v4
       - name: Construir imagen de producción
-        run: docker build -t ${{ matrix.service }}:ci ${{ matrix.service }}
+        run: |
+          if [ ! -f "${{ matrix.service }}/Dockerfile" ]; then
+            echo "${{ matrix.service }} todavía no tiene Dockerfile; se omite."
+            exit 0
+          fi
+          docker build -t ${{ matrix.service }}:ci ${{ matrix.service }}

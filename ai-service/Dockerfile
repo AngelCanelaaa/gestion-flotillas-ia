@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 # Imagen de producción del servicio de IA (SCRUM-36).
-# El modelo model/modelo_fatiga.keras NO está en git: cópialo a ai-service/model/
-# antes de construir (o pásalo en tiempo de ejecución con MODEL_PATH).
+# El modelo (model/modelo_fatiga.keras, ~30 MB) va dentro de la imagen.
+# Se puede usar otro en tiempo de ejecución con la variable MODEL_PATH.
 
 # ---------- Etapa 1: builder ----------
-FROM python:3.12-slim AS builder
+# linux/amd64: Cloud Run lo usa y tensorflow-cpu no compila en Mac M (ARM).
+FROM --platform=linux/amd64 python:3.12-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -16,7 +17,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 # ---------- Etapa 2: runtime ----------
-FROM python:3.12-slim AS runtime
+FROM --platform=linux/amd64 python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

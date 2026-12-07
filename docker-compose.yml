@@ -51,6 +51,7 @@ services:
       - POSTGRES_PORT=5432
       - MONGO_URI=mongodb://db_mongo:27017/
       - MONGO_DB_NAME=flotillas_mongo_db
+      - SERVICE_TOKEN=token-local-worker
 
   api-gateway:
     build: ./api-gateway
@@ -69,6 +70,30 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+
+  ai-service:
+    build: ./ai-service
+    ports:
+      - "8002:8000"
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+  worker:
+    build: ./worker
+    depends_on:
+      - redis
+      - db_mongo
+      - business-service
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - MONGO_URI=mongodb://db_mongo:27017/
+      - MONGO_DB=flotillas_mongo_db
+      - DJANGO_URL=http://business-service:8000/api/incidentes/
+      - SERVICE_TOKEN=token-local-worker
 
 
 volumes:

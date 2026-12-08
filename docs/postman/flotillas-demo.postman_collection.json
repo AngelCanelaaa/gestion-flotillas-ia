@@ -49,12 +49,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{gateway_url}}/healthz",
+              "raw": "{{gateway_url}}/health",
               "host": [
                 "{{gateway_url}}"
               ],
               "path": [
-                "healthz"
+                "health"
               ]
             },
             "description": "",

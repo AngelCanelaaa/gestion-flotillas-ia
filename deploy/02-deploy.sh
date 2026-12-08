@@ -214,7 +214,7 @@ if quiere "$SVC_GATEWAY"; then
 
   GATEWAY_URL="$(url_de "$SVC_GATEWAY")"
   log "Prueba rápida"
-  curl -fsS "${GATEWAY_URL}/healthz" && echo
+  curl -fsS "${GATEWAY_URL}/health" && echo
   echo
   echo "API pública:  ${GATEWAY_URL}/api/"
   echo "Login:        POST ${GATEWAY_URL}/api/auth/login/"

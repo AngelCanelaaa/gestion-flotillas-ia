@@ -23,7 +23,7 @@ json() { python3 -c "import sys,json;print(json.load(sys.stdin)$1)"; }
 
 echo "Probando ${GATEWAY_URL}"
 
-curl -fsS "${GATEWAY_URL}/healthz" >/dev/null && ok "gateway responde /healthz" || fallo "gateway no responde"
+curl -fsS "${GATEWAY_URL}/health" >/dev/null && ok "gateway responde /health" || fallo "gateway no responde"
 
 curl -sS -o /dev/null -X POST "${GATEWAY_URL}/api/auth/register/" -H 'Content-Type: application/json' \
   -d "{\"username\":\"${USUARIO}\",\"email\":\"${USUARIO}@example.com\",\"password\":\"${PASSWORD}\",\"rol\":\"administrador\"}"

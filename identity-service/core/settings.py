@@ -2,7 +2,7 @@
 Django settings for identity-service core project.
 """
 from pathlib import Path
-from decouple import config
+from decouple import config, Csv
 from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent

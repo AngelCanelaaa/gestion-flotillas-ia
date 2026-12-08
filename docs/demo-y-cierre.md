@@ -6,7 +6,7 @@ Hay dos formas de probar, y las dos pasan **solo por el API Gateway**:
 
 1. **Script rápido** (login, 401 sin token, alta de vehículo):
    ```bash
-   GATEWAY_URL=https://api-gateway-xxxxx-uc.a.run.app bash deploy/smoke-test.sh
+   GATEWAY_URL=https://api-gateway-866111945764.us-central1.run.app bash deploy/smoke-test.sh
    ```
 2. **Postman**: importa
    [`postman/flotillas-demo.postman_collection.json`](postman/flotillas-demo.postman_collection.json),
@@ -16,7 +16,8 @@ Hay dos formas de probar, y las dos pasan **solo por el API Gateway**:
 
 ### Casos de prueba
 
-Marca cada uno y toma captura de pantalla para la evidencia en Jira.
+Resultado de la corrida del 7 de diciembre de 2026: [evidencia-pruebas.md](evidencia-pruebas.md).
+Para Jira, repite los casos en Postman y toma captura de pantalla.
 
 | # | Caso | Petición | Resultado esperado | ✔ |
 |---|---|---|---|---|
@@ -42,12 +43,17 @@ de SCRUM-36.
 
 ## SCRUM-41 · Checklist de cierre
 
-- [ ] PRs de despliegue mergeados a `develop`: #21 (SCRUM-33 a 40) y #22 (SCRUM-36).
+- [ ] PR #21 mergeado a `develop` (ya incluye el #22 de SCRUM-36).
+- [ ] Angel (admin del repo) guarda las 4 variables de GitHub Actions de la sección 4.5 de
+      [infraestructura.md](infraestructura.md). Los valores de este proyecto:
+      `GCP_PROJECT_ID=project-8dc9b090-8770-4312-9ad`, `GCP_REGION=us-central1`,
+      `GCP_WIF_PROVIDER=projects/866111945764/locations/global/workloadIdentityPools/github-pool/providers/github-provider`,
+      `GCP_DEPLOYER_SA=sa-github-deployer@project-8dc9b090-8770-4312-9ad.iam.gserviceaccount.com`.
 - [ ] `develop` mergeado a `main` (esto dispara el despliegue automático).
 - [ ] GitHub Actions en verde: *CI* en el último PR y *Deploy a Cloud Run* en `main`.
-- [ ] Los 11 casos de prueba de arriba con captura.
-- [ ] Diagrama de arquitectura actualizado ([arquitectura-nube.md](arquitectura-nube.md)).
-- [ ] URL pública del gateway anotada en el README.
+- [x] Casos 1 a 10 probados en la nube ([evidencia](evidencia-pruebas.md)). Falta el 11 (CI/CD) y las capturas.
+- [x] Diagrama de arquitectura actualizado ([arquitectura-nube.md](arquitectura-nube.md)).
+- [x] URL pública del gateway anotada en el README.
 - [ ] En Jira, SCRUM-33 a SCRUM-42 en **Done**, cada una con el enlace a su PR o evidencia.
 - [ ] Retrospectiva del sprint registrada en Jira.
 - [ ] Después de la calificación: apagar Cloud SQL y el worker para no gastar crédito
@@ -84,6 +90,6 @@ de SCRUM-36.
   la cuenta de servicio del gateway tiene el rol `run.invoker`. Además, el JWT del usuario.
 - *¿Dónde están las contraseñas?* En Secret Manager; cada servicio solo puede leer las suyas.
 - *¿Por qué Mongo y Redis fuera de GCP?* No hay versiones gratuitas dentro de GCP; Atlas M0 y
-  Redis Cloud son gratis y se conectan igual con su URL guardada en Secret Manager.
+  Upstash son gratis y se conectan igual con su URL guardada en Secret Manager.
 - *¿Qué pasa si se cae Redis?* La IA sigue respondiendo al conductor; el evento no se publica y
   queda en el log.

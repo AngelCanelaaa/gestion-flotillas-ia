@@ -67,7 +67,10 @@ El diagrama de la arquitectura está en [arquitectura-nube.md](arquitectura-nube
 4. Un cluster **M0 gratis** en [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register),
    con un usuario de base de datos y, en *Network Access*, la IP `0.0.0.0/0`
    (Cloud Run no tiene IP fija). Copia el *connection string* `mongodb+srv://…`.
-5. (Para SCRUM-36) Una base Redis gratis en Redis Cloud o Upstash. Copia la URL `rediss://…`.
+5. (Para SCRUM-36) Una base Redis gratis en [Upstash](https://console.upstash.com) (la que usamos:
+   región *GCP · Iowa us-central1*, plan *Free*) o en Redis Cloud. Copia la URL `rediss://…`.
+   El plan gratis de Upstash da 500 mil comandos al mes; por eso el worker espera 30 s en cada
+   lectura (`REDIS_BLOCK_MS`).
 
 ## 4. Paso a paso
 
@@ -227,3 +230,4 @@ Para no gastar crédito cuando no se use: `gcloud sql instances patch flotillas-
 | 400 Bad Request en todas las rutas | `DJANGO_ALLOWED_HOSTS` no incluye el dominio (por defecto `.run.app`). |
 | El gateway responde 403 al llamar a un servicio | Falta el rol `run.invoker` para `sa-gateway` en ese servicio. |
 | `could not connect to server` en el job de migraciones | Falta `--set-cloudsql-instances` o el rol `Cloud SQL Client`. |
+| `/healthz` responde 404 con una página de Google | Cloud Run reserva esa ruta. Usa `/health`. |

@@ -11,6 +11,8 @@
 # (Settings > Secrets and variables > Actions > Variables).
 
 set -euo pipefail
+# Sin preguntas interactivas de gcloud (responde "sí" a habilitar APIs, etc.).
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 cd "$(dirname "$0")/.."
 source deploy/config.env
 

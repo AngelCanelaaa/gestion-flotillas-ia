@@ -86,7 +86,7 @@ El script:
    Secret Manager e IAM.
 2. Crea el repositorio Docker `flotillas` en Artifact Registry (`us-central1`).
 3. Crea una cuenta de servicio por microservicio (`sa-identity`, `sa-business`,
-   `sa-gateway`, `sa-ai`).
+   `sa-gateway`, `sa-ai-service`, `sa-worker`).
 4. Crea los secretos en Secret Manager. Las claves de Django, la de JWT y la contraseña de
    la base se **generan al azar**; el `MONGO_URI` y el `REDIS_URL` te los pide en pantalla
    (no se ven al escribirlos).

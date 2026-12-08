@@ -14,6 +14,8 @@
 # Se puede correr varias veces: lo que ya existe se salta.
 
 set -euo pipefail
+# Sin preguntas interactivas de gcloud (responde "sí" a habilitar APIs, etc.).
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 cd "$(dirname "$0")/.."
 source deploy/config.env
 
@@ -46,7 +48,7 @@ if ! existe gcloud artifacts repositories describe "$AR_REPO" --location "$REGIO
 fi
 
 log "Cuentas de servicio"
-for sa in sa-identity sa-business sa-gateway sa-ai sa-worker; do
+for sa in sa-identity sa-business sa-gateway sa-ai-service sa-worker; do
   if ! existe gcloud iam service-accounts describe "${sa}@${PROJECT_ID}.iam.gserviceaccount.com"; then
     gcloud iam service-accounts create "$sa" --display-name="Cloud Run ${sa#sa-}"
   fi

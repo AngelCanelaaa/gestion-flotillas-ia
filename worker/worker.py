@@ -38,6 +38,9 @@ if REDIS_URL:
     r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
 else:
     r = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=0, decode_responses=True)
+# Cuánto espera cada lectura del stream. Con Upstash gratis (500 mil comandos al mes)
+# 5 s gastaba ~520 mil comandos al mes solo esperando; 30 s gasta ~90 mil.
+BLOCK_MS = int(os.getenv("REDIS_BLOCK_MS", "30000"))
 mongo = pymongo.MongoClient(MONGO_URI)
 db = mongo[MONGO_DB]
 evidencias = db["evidencias_fatiga"] # Colección donde se guardarán las fotos
@@ -156,7 +159,7 @@ def main():
     while True:
         try:
             mensajes = r.xreadgroup(
-                GROUP, CONSUMER, {STREAM: ">"}, count=1, block=5000
+                GROUP, CONSUMER, {STREAM: ">"}, count=1, block=BLOCK_MS
             )
             if not mensajes:
                 continue

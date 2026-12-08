@@ -1,7 +1,10 @@
 import base64
 import json
 import os
+import socket
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime
 
 import pymongo
@@ -16,15 +19,28 @@ REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
 MONGO_URI  = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
 MONGO_DB   = os.getenv("MONGO_DB", "flotillas_mongo_db") # Del docker-compose
 DJANGO_URL = os.getenv("DJANGO_URL", "http://localhost:8000/api/incidentes/")
+REDIS_URL  = os.getenv("REDIS_URL")  # en la nube: rediss://... desde Secret Manager
+
+# Token compartido con business-service para crear incidentes sin JWT de usuario.
+SERVICE_TOKEN = os.getenv("SERVICE_TOKEN", "")
+# En Cloud Run business-service es privado: el worker firma con un ID token de Google.
+USE_ID_TOKEN = os.getenv("WORKER_USE_ID_TOKEN", "False").lower() in ("1", "true", "yes")
 
 STREAM   = "fatiga_stream"
 GROUP    = "worker_group"
-CONSUMER = "worker-1"
+# Nombre único por instancia, por si se levantan varias réplicas.
+CONSUMER = os.getenv("WORKER_CONSUMER", f"worker-{socket.gethostname()}")
 
 # ============================================================
 # Clientes
 # ============================================================
-r = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=0, decode_responses=True)
+if REDIS_URL:
+    r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
+else:
+    r = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=0, decode_responses=True)
+# Cuánto espera cada lectura del stream. Con Upstash gratis (500 mil comandos al mes)
+# 5 s gastaba ~520 mil comandos al mes solo esperando; 30 s gasta ~90 mil.
+BLOCK_MS = int(os.getenv("REDIS_BLOCK_MS", "30000"))
 mongo = pymongo.MongoClient(MONGO_URI)
 db = mongo[MONGO_DB]
 evidencias = db["evidencias_fatiga"] # Colección donde se guardarán las fotos
@@ -41,6 +57,37 @@ except redis.exceptions.ResponseError as exc:
 # ============================================================
 # Funciones
 # ============================================================
+def obtener_id_token(url: str) -> str:
+    """ID token de Google para llamar a un servicio privado de Cloud Run."""
+    from urllib.parse import urlsplit
+
+    import google.auth.transport.requests
+    import google.oauth2.id_token
+
+    partes = urlsplit(url)
+    audience = f"{partes.scheme}://{partes.netloc}"
+    return google.oauth2.id_token.fetch_id_token(google.auth.transport.requests.Request(), audience)
+
+
+class _Salud(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, *args):
+        pass
+
+
+def iniciar_servidor_salud():
+    """Cloud Run exige que el contenedor escuche en $PORT; el worker solo responde 'ok'."""
+    port = os.getenv("PORT")
+    if port:
+        servidor = HTTPServer(("0.0.0.0", int(port)), _Salud)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        print(f"[init] Health check en el puerto {port}")
+
 def guardar_evidencia_mongo(evento: dict) -> str | None:
     img_b64 = evento.pop("imagen_b64", None)
     if not img_b64:
@@ -72,7 +119,12 @@ def crear_incidente_django(evento: dict):
         "viaje":                 evento.get("viaje_id"),
         "detectado_en":          evento.get("detectado_en"),
     }
-    resp = requests.post(DJANGO_URL, json=payload, timeout=10)
+    headers = {}
+    if SERVICE_TOKEN:
+        headers["X-Service-Token"] = SERVICE_TOKEN
+    if USE_ID_TOKEN:
+        headers["X-Serverless-Authorization"] = f"Bearer {obtener_id_token(DJANGO_URL)}"
+    resp = requests.post(DJANGO_URL, json=payload, headers=headers, timeout=10)
     if not resp.ok:
         print(f"[django] ERROR {resp.status_code}: {resp.text}")
     resp.raise_for_status()
@@ -102,11 +154,12 @@ def procesar(evento: dict) -> None:
 # Loop principal
 # ============================================================
 def main():
+    iniciar_servidor_salud()
     print(f"Worker escuchando '{STREAM}' (group={GROUP})...")
     while True:
         try:
             mensajes = r.xreadgroup(
-                GROUP, CONSUMER, {STREAM: ">"}, count=1, block=5000
+                GROUP, CONSUMER, {STREAM: ">"}, count=1, block=BLOCK_MS
             )
             if not mensajes:
                 continue

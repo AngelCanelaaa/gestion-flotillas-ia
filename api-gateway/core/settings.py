@@ -1,15 +1,29 @@
 """
 Django settings for api-gateway.
 """
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-api-gateway-local-dev'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-api-gateway-local-dev')
 
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '*').split(',') if h]
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# A dónde reenvía el gateway. En docker-compose son los nombres de los contenedores;
+# en Cloud Run son las URLs https://...run.app de cada servicio.
+IDENTITY_SERVICE_URL = os.environ.get('IDENTITY_SERVICE_URL', 'http://identity-service:8001').rstrip('/')
+BUSINESS_SERVICE_URL = os.environ.get('BUSINESS_SERVICE_URL', 'http://business-service:8000').rstrip('/')
+AI_SERVICE_URL = os.environ.get('AI_SERVICE_URL', '').rstrip('/')
+
+# En Cloud Run los servicios internos son privados: el gateway firma cada petición
+# con un ID token de su cuenta de servicio (cabecera X-Serverless-Authorization).
+GATEWAY_USE_ID_TOKEN = os.environ.get('GATEWAY_USE_ID_TOKEN', 'False').lower() in ('1', 'true', 'yes')
+GATEWAY_TIMEOUT_SECONDS = float(os.environ.get('GATEWAY_TIMEOUT_SECONDS', '30'))
 
 INSTALLED_APPS = [
     'django.contrib.admin',

@@ -41,13 +41,24 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # ── Conexión a Redis (SCRUM-28) ──────────────────────────────────────────────
-redis_client = redis.Redis(host='localhost', port=6379, db=0, decode_responses=True)
+# En la nube viene REDIS_URL (rediss://usuario:clave@host:puerto) desde Secret Manager.
+# En local se puede usar REDIS_HOST/REDIS_PORT; por defecto localhost:6379 como antes.
+REDIS_URL = os.getenv("REDIS_URL")
+if REDIS_URL:
+    redis_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
+else:
+    redis_client = redis.Redis(
+        host=os.getenv("REDIS_HOST", "localhost"),
+        port=int(os.getenv("REDIS_PORT", 6379)),
+        db=0,
+        decode_responses=True,
+    )
 STREAM_NAME = "fatiga_stream"
 _episodios_activos = {}
 
 # ── Constantes ────────────────────────────────────────────────────────────────
-MODEL_PATH  = Path("model/modelo_fatiga.keras")
-META_PATH   = Path("model/modelo_fatiga_metadata.json")
+MODEL_PATH  = Path(os.getenv("MODEL_PATH", "model/modelo_fatiga.keras"))
+META_PATH   = Path(os.getenv("META_PATH", "model/modelo_fatiga_metadata.json"))
 TARGET_SIZE = (224, 224)
 
 CASCADE_DIR       = Path("model/cascades")
@@ -262,6 +273,7 @@ def predecir_doble(imagen_bytes: bytes):
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 @app.get("/")
+@app.get("/api/ia/")
 def health_check():
     return {
         "mensaje": "Sistema de Detección de Fatiga activo",
@@ -274,6 +286,7 @@ def health_check():
     }
 
 @app.post("/predict", response_model=PrediccionResponse)
+@app.post("/api/ia/predict", response_model=PrediccionResponse)  # ruta a través del API Gateway
 async def predecir(
     file: UploadFile = File(...),
     episodio_id: str = Form(None),
@@ -332,13 +345,17 @@ async def predecir(
             }
 
             # 4) Publicar en el stream
-            redis_client.xadd(
-                STREAM_NAME,
-                {"data": json.dumps(evento)},
-                maxlen=1000,
-                approximate=True,
-            )
-            logger.info(f"[SCRUM-28] Evento publicado: {episodio_id} ({clase})")
+            # Si Redis no responde, la predicción igual se devuelve al conductor.
+            try:
+                redis_client.xadd(
+                    STREAM_NAME,
+                    {"data": json.dumps(evento)},
+                    maxlen=1000,
+                    approximate=True,
+                )
+                logger.info(f"[SCRUM-28] Evento publicado: {episodio_id} ({clase})")
+            except redis.exceptions.RedisError as exc:
+                logger.error(f"[SCRUM-28] No se pudo publicar en Redis: {exc}")
         else:
             # Si vuelve a NORMAL, limpiamos el episodio
             if episodio_id and episodio_id in _episodios_activos:
@@ -363,6 +380,7 @@ async def predecir(
 
 
 @app.get("/modelo/info")
+@app.get("/api/ia/modelo/info")
 def info_modelo():
     if modelo is None:
         raise HTTPException(status_code=503, detail="Modelo no disponible")

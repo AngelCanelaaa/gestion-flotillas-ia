@@ -1,11 +1,15 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
+from types import SimpleNamespace
+
 from .models import Vehiculo
 
 class VehiculoAPITest(TestCase):
     def setUp(self):
         self.client = APIClient()
+        # Los endpoints exigen JWT (SCRUM-23); en pruebas simulamos un usuario autenticado.
+        self.client.force_authenticate(user=SimpleNamespace(id=1, is_authenticated=True, is_active=True))
         self.url = '/api/vehiculos/'
         self.valid_payload = {
             "numero_serie": "1HGCM82633A000001",

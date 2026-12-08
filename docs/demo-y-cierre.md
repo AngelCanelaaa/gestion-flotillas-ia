@@ -20,7 +20,7 @@ Marca cada uno y toma captura de pantalla para la evidencia en Jira.
 
 | # | Caso | Petición | Resultado esperado | ✔ |
 |---|---|---|---|---|
-| 1 | El gateway está en línea | `GET /healthz` | 200 `{"status": "ok"}` | |
+| 1 | El gateway está en línea | `GET /health` | 200 `{"status": "ok"}` | |
 | 2 | Registro de administrador | `POST /api/auth/register/` | 201 (o 400 si ya existe) | |
 | 3 | Login | `POST /api/auth/login/` | 200 con `access` y `refresh` | |
 | 4 | Sin token se rechaza | `GET /api/vehiculos/` sin `Authorization` | 401 | |

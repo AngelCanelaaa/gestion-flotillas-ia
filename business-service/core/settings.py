@@ -2,17 +2,21 @@
 Django settings for business-service core project.
 """
 from pathlib import Path
-from decouple import config
+from decouple import config, Csv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-business-service-local-dev'
+# En local se usan los valores por defecto; en la nube vienen de Secret Manager / variables de Cloud Run.
+SECRET_KEY = config('DJANGO_SECRET_KEY', default='django-insecure-identity-service-local-dev')
 
-DEBUG = True
+DEBUG = config('DJANGO_DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', default='*', cast=Csv())
+CSRF_TRUSTED_ORIGINS = config('DJANGO_CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
 
-# Application definition
+# Cloud Run termina TLS en su balanceador y reenvía la petición por HTTP.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -24,7 +28,7 @@ INSTALLED_APPS = [
     # Terceros
     'rest_framework',
     'django_filters',
-    'drf_spectacular', # <-- NUEVO: Para Swagger
+    'drf_spectacular',
 
     # Apps locales
     'vehiculos',
@@ -37,9 +41,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
+    # 'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -64,11 +69,10 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'core.wsgi.application'
 
-# Database (PostgreSQL para flotillas_db)
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'flotillas_db',
+        'NAME': config('POSTGRES_DB', default='flotillas_db'),
         'USER': config('POSTGRES_USER'),
         'PASSWORD': config('POSTGRES_PASSWORD'),
         'HOST': config('POSTGRES_HOST'),
@@ -89,16 +93,35 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# REST Framework (con filtros para SCRUM-10 y Swagger para SCRUM-20)
 REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'core.authentication.MicroserviceJWTAuthentication',
+    ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+        #'rest_framework.permissions.AllowAny',  
+    ),
     'DEFAULT_FILTER_BACKENDS': [
         'django_filters.rest_framework.DjangoFilterBackend',
     ],
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema', # <-- NUEVO: Para Swagger
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
-# MongoDB (SCRUM-13)
+# Valida los tokens que emite identity-service: la clave debe ser la misma en ambos servicios.
+SIMPLE_JWT = {
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'SIGNING_KEY': config('JWT_SIGNING_KEY', default=SECRET_KEY),
+}
+
 MONGO_URI = config('MONGO_URI', default='mongodb://localhost:27017/')
 MONGO_DB_NAME = config('MONGO_DB_NAME', default='flotillas_mongo_db')
+
+# Token compartido con el worker de Redis Streams (X-Service-Token). Vacío = desactivado.
+SERVICE_TOKEN = config('SERVICE_TOKEN', default='')

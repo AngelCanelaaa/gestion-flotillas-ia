@@ -1,10 +1,12 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, mixins, viewsets
+from rest_framework.permissions import IsAuthenticated
 from django.shortcuts import get_object_or_404
 from .serializers import DeteccionFatigaSerializer, IncidenteSerializer, IncidenteHistorialSerializer
 from .models import Incidente
 from core.mongo import get_mongo_db
+from core.permissions import HasServiceToken
 
 # --- Vista de MongoDB (SCRUM-13) ---
 class DeteccionFatigaCreateView(APIView):
@@ -26,6 +28,8 @@ class DeteccionFatigaCreateView(APIView):
 class IncidenteViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     queryset = Incidente.objects.all()
     serializer_class = IncidenteSerializer
+    # Usuarios con JWT, o el worker de Redis Streams con su token de servicio.
+    permission_classes = [IsAuthenticated | HasServiceToken]
 
 class IncidenteHistorialView(APIView):
     """Endpoint para obtener el historial de un incidente específico."""

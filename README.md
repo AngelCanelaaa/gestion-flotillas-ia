@@ -9,7 +9,7 @@ Docente: Martínez González Leonardo.
 
 | Integrante | Rol |
 |---|---|
-| Ángel de Jesús Canela Figueroa | Scrum Master (fijo) y Product Owner |
+| Angel de Jesús Canela Figueroa | Scrum Master (fijo) y Product Owner |
 | Isamar Chávez Díaz | Development Team |
 | Katia Paola Victoria Escalera | Development Team |
 
